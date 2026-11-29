@@ -1,0 +1,2048 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Break Speed Meter · 台球开球声学测速仪</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            carbon: {
+              950: '#090a0d',
+              900: '#0f1115',
+              800: '#161920',
+              700: '#1e222b',
+              600: '#2a303c',
+            },
+            predator: {
+              gold: '#f5b800',
+              yellow: '#ffe14d',
+              amber: '#d99b00',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Subtle carbon fiber texture background */
+    body {
+      background-color: #0f1115;
+      background-image:
+        radial-gradient(rgba(245, 184, 0, 0.05) 1px, transparent 0),
+        linear-gradient(45deg, rgba(255, 255, 255, 0.015) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.015) 75%),
+        linear-gradient(45deg, rgba(255, 255, 255, 0.015) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.015) 75%);
+      background-size: 24px 24px, 12px 12px, 12px 12px;
+      background-position: 0 0, 0 0, 6px 6px;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #2a303c;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #f5b800;
+      border: 2px solid #0f1115;
+      box-shadow: 0 0 10px rgba(245, 184, 0, 0.5);
+      margin-top: -8px;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #2a303c;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #f5b800;
+      border: 2px solid #0f1115;
+      box-shadow: 0 0 10px rgba(245, 184, 0, 0.5);
+    }
+
+    /* Armed pulsing ring animation */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .armed-pulse {
+      animation: pulseRing 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Countdown tick pop animation */
+    @keyframes popTick {
+      0% { transform: scale(1.16); opacity: 0.75; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .countdown-pop {
+      animation: popTick 0.28s ease-out;
+    }
+
+    /* Steady digital numbers */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Prevent text selection while dragging waveform markers */
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Hide number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans min-h-screen flex flex-col items-center overflow-x-hidden">
+
+  <!-- Mobile-First App Shell -->
+  <div class="w-full max-w-md min-h-screen flex flex-col pb-24 relative">
+
+    <!-- Top Header Bar -->
+    <header class="sticky top-0 z-30 bg-carbon-900/90 backdrop-blur-md border-b border-carbon-700/80 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Speedometer Emblem -->
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-predator-gold to-predator-amber flex items-center justify-center shadow-lg shadow-predator-gold/20 shrink-0">
+          <svg class="w-5 h-5 text-carbon-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 14l4-4" />
+            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+            <circle cx="12" cy="14" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm font-black tracking-wider uppercase text-white leading-tight">
+            BREAK <span class="text-predator-gold">SPEED</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium leading-tight">台球开球声学测速仪</p>
+        </div>
+      </div>
+
+      <!-- KPH / MPH Toggle -->
+      <button id="unitToggleBtn" type="button" class="flex items-center bg-carbon-800 border border-carbon-600 rounded-xl p-1 text-xs font-bold shrink-0 transition active:scale-95" aria-label="Toggle Speed Unit">
+        <span id="unitKphBadge" class="px-2.5 py-1 rounded-lg bg-predator-gold text-carbon-950 transition">KPH</span>
+        <span id="unitMphBadge" class="px-2.5 py-1 rounded-lg text-slate-400 transition">MPH</span>
+      </button>
+    </header>
+
+    <!-- Inline Status / Error Toast Banner -->
+    <div id="statusBanner" class="hidden mx-4 mt-3 px-3.5 py-2.5 rounded-xl border text-xs font-medium leading-relaxed transition-all"></div>
+
+    <!-- ==================== TAB 1: METER / 测速 ==================== -->
+    <main id="tab-meter" class="flex-1 px-4 pt-3 space-y-3.5">
+
+      <!-- 1. Main Digital Speedometer / Countdown Card -->
+      <section class="relative overflow-hidden rounded-2xl bg-gradient-to-b from-carbon-800 to-carbon-950 border border-carbon-700 p-4 shadow-xl">
+        <!-- Ambient top glow -->
+        <div id="readoutGlow" class="absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-predator-gold/15 blur-2xl pointer-events-none transition-colors duration-300"></div>
+
+        <!-- Top Metadata Row: Status Pill & Table Distance Pill -->
+        <div class="flex items-center justify-between gap-2 text-xs mb-1">
+          <div id="statusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-carbon-900/90 border border-carbon-600">
+            <span id="stateDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="stateLabel" class="text-slate-300 font-bold text-[11px] uppercase tracking-wide">就绪 / READY</span>
+          </div>
+          <button id="quickTableChip" type="button" class="px-2.5 py-1 rounded-full bg-carbon-700/80 border border-carbon-600 text-slate-200 text-[11px] font-semibold hover:border-predator-gold/60 transition active:scale-95">
+            9ft · 127 cm
+          </button>
+        </div>
+
+        <!-- Giant Digital Speed Display (Normal / Armed / Measured) -->
+        <div id="speedReadoutWrap" class="flex items-baseline justify-center gap-2 my-2.5">
+          <span id="speedDisplay" class="font-mono text-6xl sm:text-7xl font-extrabold tracking-tight text-predator-yellow tabular-nums drop-shadow-[0_0_18px_rgba(245,184,0,0.3)]">
+            0.00
+          </span>
+          <span id="speedUnitDisplay" class="font-mono text-lg font-extrabold text-predator-gold uppercase">KPH</span>
+        </div>
+
+        <!-- High-Visibility Countdown Display (Shown only during COUNTDOWN) -->
+        <div id="countdownReadoutWrap" class="hidden flex-col items-center justify-center my-1.5">
+          <div class="flex items-baseline justify-center gap-1.5">
+            <span id="countdownNumber" class="font-mono text-7xl font-black tracking-tight text-amber-400 tabular-nums drop-shadow-[0_0_24px_rgba(245,158,11,0.5)]">
+              10
+            </span>
+            <span class="font-mono text-lg font-bold text-amber-300/80">s</span>
+          </div>
+          <p class="text-[11px] font-semibold text-amber-200/90 tracking-wide mt-0.5">
+            请将手机放至中袋库边并返回开球 · Place phone &amp; get ready
+          </p>
+          <!-- Countdown Progress Bar -->
+          <div class="w-full h-1.5 bg-carbon-900 rounded-full overflow-hidden mt-2.5 border border-carbon-700">
+            <div id="countdownProgressBar" class="h-full bg-gradient-to-r from-amber-500 to-predator-yellow transition-[width] duration-300 ease-linear" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- Sub-metrics Row: ΔT, Converted Speed, Tier -->
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-carbon-700/80 text-center">
+          <div class="bg-carbon-900/70 rounded-xl py-2 px-1.5 border border-carbon-700/50">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">时间差 ΔT</div>
+            <div id="deltaDisplay" class="font-mono text-sm font-bold text-white tabular-nums mt-0.5">-- ms</div>
+          </div>
+          <div class="bg-carbon-900/70 rounded-xl py-2 px-1.5 border border-carbon-700/50">
+            <div id="altUnitLabel" class="text-[10px] text-slate-400 uppercase font-semibold">换算 MPH</div>
+            <div id="altSpeedDisplay" class="font-mono text-sm font-bold text-slate-200 tabular-nums mt-0.5">--</div>
+          </div>
+          <div class="bg-carbon-900/70 rounded-xl py-2 px-1.5 border border-carbon-700/50">
+            <div class="text-[10px] text-slate-400 uppercase font-semibold">评级 / TIER</div>
+            <div id="tierDisplay" class="text-xs font-bold text-predator-gold mt-1 truncate">--</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Start Delay + Acoustic Trigger Controls Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3.5 space-y-3.5">
+
+        <!-- Start Delay / Countdown Configuration -->
+        <div class="bg-carbon-900/80 border border-carbon-700/80 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-predator-gold shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 9v4l2 2" />
+                <path d="M5 3 2 6" />
+                <path d="m22 6-3-3" />
+                <path d="M12 5V2" />
+                <path d="M10 2h4" />
+              </svg>
+              <span class="text-xs font-bold text-white">开球延迟 / Start Delay</span>
+            </div>
+
+            <!-- Countdown Beep Toggle Switch -->
+            <button id="beepToggleBtn" type="button" role="switch" aria-checked="true" class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300 active:scale-95 transition">
+              <span>提示音 / Beeps</span>
+              <span id="beepSwitchTrack" class="w-9 h-5 rounded-full bg-predator-gold p-0.5 flex items-center transition-colors">
+                <span id="beepSwitchKnob" class="w-4 h-4 rounded-full bg-carbon-950 shadow transform translate-x-4 transition-transform"></span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Quick Delay Presets: 0s, 5s, 10s, 15s, 20s -->
+          <div class="grid grid-cols-5 gap-1.5" id="delayPresetsRow">
+            <button data-delay="0" type="button" class="delay-preset-btn py-2 rounded-lg text-[11px] font-bold border transition active:scale-95">
+              0s<span class="block text-[9px] font-medium opacity-75">立即</span>
+            </button>
+            <button data-delay="5" type="button" class="delay-preset-btn py-2 rounded-lg text-[11px] font-bold border transition active:scale-95">
+              5s
+            </button>
+            <button data-delay="10" type="button" class="delay-preset-btn py-2 rounded-lg text-[11px] font-bold border transition active:scale-95">
+              10s
+            </button>
+            <button data-delay="15" type="button" class="delay-preset-btn py-2 rounded-lg text-[11px] font-bold border transition active:scale-95">
+              15s
+            </button>
+            <button data-delay="20" type="button" class="delay-preset-btn py-2 rounded-lg text-[11px] font-bold border transition active:scale-95">
+              20s
+            </button>
+          </div>
+
+          <!-- Custom Numeric Stepper (0-60s) -->
+          <div class="flex items-center justify-between pt-0.5">
+            <label for="customDelayInput" class="text-[11px] text-slate-400 font-medium">自定义延迟 / Custom (0–60s)</label>
+            <div class="flex items-center gap-1.5">
+              <button id="delayMinusBtn" type="button" class="w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-mono text-sm font-bold flex items-center justify-center active:scale-95 transition" aria-label="Decrease Delay">-</button>
+              <div class="relative flex items-center">
+                <input id="customDelayInput" type="number" min="0" max="60" step="1" value="10" class="w-14 h-8 bg-carbon-950 border border-carbon-600 rounded-lg pr-4 pl-2 text-center font-mono text-xs font-bold text-predator-gold focus:outline-none focus:border-predator-gold" />
+                <span class="absolute right-2 text-[10px] font-mono text-slate-500 pointer-events-none">s</span>
+              </div>
+              <button id="delayPlusBtn" type="button" class="w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-mono text-sm font-bold flex items-center justify-center active:scale-95 transition" aria-label="Increase Delay">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons Row -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button id="armBtn" type="button" class="col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-predator-gold to-predator-yellow text-carbon-950 font-extrabold text-sm tracking-wide shadow-lg shadow-predator-gold/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+            <svg id="armIcon" class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
+            <span id="armBtnText">开始测速 / ARM</span>
+          </button>
+
+          <!-- Secondary Button: Demo Break (Idle/Armed) OR Arm Now (During Countdown) -->
+          <button id="secondaryBtn" type="button" class="col-span-1 py-3 px-2 rounded-2xl bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-bold text-xs flex flex-col items-center justify-center leading-tight transition active:scale-[0.98]">
+            <span id="secondaryBtnMain">模拟测试</span>
+            <span id="secondaryBtnSub" class="text-[10px] text-predator-gold font-semibold mt-0.5">Demo Break</span>
+          </button>
+        </div>
+
+        <!-- Live VU Meter & Trigger Sensitivity -->
+        <div class="space-y-2.5 pt-1 border-t border-carbon-700/70">
+          <!-- VU Meter Bar -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1.5">
+              <span class="text-slate-300 font-semibold">实时音量 / Live Mic Level</span>
+              <span id="vuDbText" class="font-mono text-slate-400 tabular-nums">0%</span>
+            </div>
+            <div class="relative h-4 w-full bg-carbon-950 rounded-full overflow-hidden border border-carbon-700">
+              <div id="vuBar" class="h-full w-0 bg-gradient-to-r from-emerald-500 via-predator-gold to-red-500 transition-[width] duration-75 rounded-full"></div>
+              <!-- Threshold Marker Line -->
+              <div id="thresholdLine" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_6px_#fff]" style="left: 35%;"></div>
+            </div>
+          </div>
+
+          <!-- Trigger Threshold Slider (5% - 90%) -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <label for="thresholdSlider" class="text-slate-400 font-medium">触发灵敏度 / Trigger Threshold</label>
+              <span id="thresholdValue" class="font-mono text-predator-gold font-bold">35%</span>
+            </div>
+            <input id="thresholdSlider" type="range" min="5" max="90" value="35" class="w-full" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Interactive Touch Waveform Editor Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-xs font-bold text-white uppercase tracking-wide">声波校准 / Waveform Editor</h2>
+            <p class="text-[11px] text-slate-400 truncate">左右拖动标记微调击球与撞堆点 · Drag markers</p>
+          </div>
+          <button id="reautoBtn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-carbon-700 hover:bg-carbon-600 text-[11px] font-semibold text-predator-gold border border-carbon-600 shrink-0 transition active:scale-95">
+            自动对齐 / Auto
+          </button>
+        </div>
+
+        <!-- Canvas Container -->
+        <div id="waveformContainer" class="relative w-full h-44 rounded-xl bg-carbon-950 border border-carbon-700 overflow-hidden no-select">
+          <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+          <!-- Empty state overlay -->
+          <div id="waveformEmpty" class="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
+            <svg class="w-8 h-8 text-carbon-600 mb-1.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M2 12h3l2-6 4 12 3-9 2 6 2-3h4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <p class="text-xs text-slate-400 font-medium">点击「开始测速」或「模拟测试」捕获开球声波</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Tap ARM or Demo Break to capture acoustic peaks</p>
+          </div>
+        </div>
+
+        <!-- Marker Fine-Tune Nudge Controls (-1ms / +1ms) -->
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Marker 1: Tip Contact -->
+          <div class="flex items-center justify-between bg-carbon-900/90 border border-emerald-500/30 rounded-xl px-2.5 py-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+              <div class="truncate">
+                <div class="text-[10px] font-bold text-emerald-400 leading-none">击球 / Tip</div>
+                <div id="m1Time" class="font-mono text-[11px] text-slate-300 tabular-nums mt-0.5">-- ms</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-nudge="m1:-1" type="button" class="nudge-btn w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 text-slate-200 font-mono text-xs font-bold active:scale-95" aria-label="Tip -1ms">-1</button>
+              <button data-nudge="m1:1" type="button" class="nudge-btn w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 text-slate-200 font-mono text-xs font-bold active:scale-95" aria-label="Tip +1ms">+1</button>
+            </div>
+          </div>
+
+          <!-- Marker 2: Rack Impact -->
+          <div class="flex items-center justify-between bg-carbon-900/90 border border-orange-500/30 rounded-xl px-2.5 py-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0"></span>
+              <div class="truncate">
+                <div class="text-[10px] font-bold text-orange-400 leading-none">撞堆 / Rack</div>
+                <div id="m2Time" class="font-mono text-[11px] text-slate-300 tabular-nums mt-0.5">-- ms</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-nudge="m2:-1" type="button" class="nudge-btn w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 text-slate-200 font-mono text-xs font-bold active:scale-95" aria-label="Rack -1ms">-1</button>
+              <button data-nudge="m2:1" type="button" class="nudge-btn w-8 h-8 rounded-lg bg-carbon-700 hover:bg-carbon-600 text-slate-200 font-mono text-xs font-bold active:scale-95" aria-label="Rack +1ms">+1</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: TABLE / 球桌校准 ==================== -->
+    <main id="tab-table" class="hidden flex-1 px-4 pt-3 space-y-3.5">
+
+      <!-- Table Presets Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">球桌与距离校准 / Table Calibration</h2>
+          <p class="text-xs text-slate-400 mt-0.5">选择球桌尺寸（开球线至置球点距离 / Head String to Foot Spot）</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5" id="tablePresetsGrid">
+          <button data-preset="9ft" data-cm="127" type="button" class="preset-btn text-left p-3 rounded-xl border transition active:scale-[0.98]">
+            <div class="text-xs font-extrabold">9ft 美式球桌</div>
+            <div class="font-mono text-[11px] opacity-80 mt-0.5">127 cm / 50 in</div>
+          </button>
+          <button data-preset="cn8" data-cm="127" type="button" class="preset-btn text-left p-3 rounded-xl border transition active:scale-[0.98]">
+            <div class="text-xs font-extrabold">中式八球 · Chinese 8</div>
+            <div class="font-mono text-[11px] opacity-80 mt-0.5">127 cm / 50 in</div>
+          </button>
+          <button data-preset="8ft" data-cm="112" type="button" class="preset-btn text-left p-3 rounded-xl border transition active:scale-[0.98]">
+            <div class="text-xs font-extrabold">8ft 标准球桌</div>
+            <div class="font-mono text-[11px] opacity-80 mt-0.5">112 cm / 44 in</div>
+          </button>
+          <button data-preset="7ft" data-cm="99" type="button" class="preset-btn text-left p-3 rounded-xl border transition active:scale-[0.98]">
+            <div class="text-xs font-extrabold">7ft 小台 / Bar</div>
+            <div class="font-mono text-[11px] opacity-80 mt-0.5">99 cm / 39 in</div>
+          </button>
+          <button data-preset="custom" data-cm="127" type="button" class="preset-btn col-span-2 text-left p-3 rounded-xl border transition active:scale-[0.98] flex items-center justify-between">
+            <span class="text-xs font-extrabold">自定义距离 / Custom Distance</span>
+            <span class="font-mono text-[11px] opacity-80">50 – 250 cm</span>
+          </button>
+        </div>
+
+        <!-- Custom Distance Slider & Input -->
+        <div class="pt-2 border-t border-carbon-700/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="distanceSlider" class="text-xs font-semibold text-slate-300">测速距离 / Travel Distance</label>
+            <div class="flex items-center gap-1.5">
+              <input id="distanceInput" type="number" min="50" max="250" step="1" value="127" class="w-16 bg-carbon-950 border border-carbon-600 rounded-lg px-2 py-1 text-right font-mono text-xs font-bold text-predator-gold focus:outline-none focus:border-predator-gold" />
+              <span class="text-xs text-slate-400 font-mono">cm</span>
+              <span id="distanceInchDisplay" class="text-[11px] text-slate-500 font-mono">(50.0 in)</span>
+            </div>
+          </div>
+          <input id="distanceSlider" type="range" min="50" max="250" step="1" value="127" class="w-full" />
+        </div>
+      </section>
+
+      <!-- Phone Placement Guide Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-predator-gold/30 p-4 space-y-3">
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-predator-gold/15 text-predator-gold flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-xs font-bold text-predator-gold uppercase tracking-wide">手机摆放建议 / Placement Tip</h3>
+            <p class="text-xs text-slate-200 leading-relaxed mt-1">
+              设置 <strong>10 秒延迟</strong> 后点「开始测速」，将手机放在<strong>中袋附近的库边</strong>（开球点与球堆正中间），听到「滴」声后即可开球。
+            </p>
+            <p class="text-[11px] text-slate-400 leading-relaxed mt-1">
+              Set a <strong>10s delay</strong>, tap ARM, place your phone near the <strong>middle pocket / side rail</strong>, and walk back. Break right after the high-pitched READY beep.
+            </p>
+          </div>
+        </div>
+
+        <!-- SVG Pool Table Placement Diagram -->
+        <div class="bg-carbon-950 rounded-xl p-3 border border-carbon-700">
+          <svg viewBox="0 0 320 140" class="w-full h-auto" role="img" aria-label="Pool Table Phone Placement Diagram">
+            <rect x="20" y="16" width="280" height="108" rx="10" fill="#1e222b" stroke="#3b4252" stroke-width="2" />
+            <rect x="30" y="26" width="260" height="88" rx="4" fill="#0d3b5c" stroke="#1b5e8a" stroke-width="1.5" />
+            <line x1="92" y1="26" x2="92" y2="114" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 3" stroke-width="1.2" />
+            <circle cx="30" cy="26" r="6" fill="#090a0d" />
+            <circle cx="160" cy="24" r="6" fill="#090a0d" />
+            <circle cx="290" cy="26" r="6" fill="#090a0d" />
+            <circle cx="30" cy="114" r="6" fill="#090a0d" />
+            <circle cx="160" cy="116" r="6" fill="#090a0d" />
+            <circle cx="290" cy="114" r="6" fill="#090a0d" />
+
+            <line x1="98" y1="70" x2="216" y2="70" stroke="#f5b800" stroke-width="1.8" stroke-dasharray="5 3" />
+            <polygon points="220,70 212,66 212,74" fill="#f5b800" />
+            <text id="svgDistanceLabel" x="158" y="62" text-anchor="middle" fill="#ffe14d" font-size="10" font-weight="700" font-family="JetBrains Mono">d = 127 cm</text>
+
+            <circle cx="92" cy="70" r="6" fill="#ffffff" stroke="#10b981" stroke-width="2" />
+            <text x="92" y="90" text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">击球 Tip</text>
+
+            <polygon points="224,70 248,56 248,84" fill="#f97316" fill-opacity="0.35" stroke="#f97316" stroke-width="1.8" />
+            <circle cx="228" cy="70" r="4" fill="#f5b800" />
+            <text x="238" y="98" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="700">撞堆 Rack</text>
+
+            <rect x="148" y="121" width="24" height="13" rx="3" fill="#f5b800" stroke="#090a0d" stroke-width="1.5" />
+            <line x1="156" y1="127" x2="164" y2="127" stroke="#090a0d" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="156" y1="120" x2="96" y2="76" stroke="rgba(245,184,0,0.35)" stroke-width="1" stroke-dasharray="2 2" />
+            <line x1="164" y1="120" x2="222" y2="76" stroke="rgba(245,184,0,0.35)" stroke-width="1" stroke-dasharray="2 2" />
+            <text x="196" y="132" fill="#f5b800" font-size="9" font-weight="700">📱 中袋库边 / Side Rail</text>
+          </svg>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 3: HISTORY / 历史记录 ==================== -->
+    <main id="tab-history" class="hidden flex-1 px-4 pt-3 space-y-3.5">
+
+      <!-- Summary Stat Cards -->
+      <section class="grid grid-cols-3 gap-2.5">
+        <div class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3 text-center">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">最高 / Top</div>
+          <div id="statTop" class="font-mono text-xl font-extrabold text-predator-yellow tabular-nums mt-1">--</div>
+          <div class="stat-unit text-[10px] font-mono text-slate-500">KPH</div>
+        </div>
+        <div class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3 text-center">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">平均 / Avg</div>
+          <div id="statAvg" class="font-mono text-xl font-extrabold text-white tabular-nums mt-1">--</div>
+          <div class="stat-unit text-[10px] font-mono text-slate-500">KPH</div>
+        </div>
+        <div class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3 text-center">
+          <div class="text-[10px] font-semibold text-slate-400 uppercase">上次 / Last</div>
+          <div id="statLast" class="font-mono text-xl font-extrabold text-emerald-400 tabular-nums mt-1">--</div>
+          <div class="stat-unit text-[10px] font-mono text-slate-500">KPH</div>
+        </div>
+      </section>
+
+      <!-- Trend Line Chart Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-white uppercase tracking-wide">开球趋势 / Speed Trend</h2>
+          <span id="chartCountLabel" class="text-[11px] font-mono text-slate-400">0 杆 / shots</span>
+        </div>
+        <div class="relative w-full h-40 rounded-xl bg-carbon-950 border border-carbon-700 overflow-hidden">
+          <canvas id="trendCanvas" class="w-full h-full block"></canvas>
+          <div id="trendEmpty" class="absolute inset-0 flex items-center justify-center text-xs text-slate-500">
+            暂无足够数据绘制趋势 · Record 2+ breaks
+          </div>
+        </div>
+      </section>
+
+      <!-- Scrollable History List Card -->
+      <section class="rounded-2xl bg-carbon-800/90 border border-carbon-700 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-white uppercase tracking-wide">历史记录 / Break History</h2>
+          <button id="clearHistoryBtn" type="button" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-[11px] font-bold transition active:scale-95">
+            清空 / Clear
+          </button>
+        </div>
+
+        <div id="historyList" class="max-h-72 overflow-y-auto space-y-2 pr-0.5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 bg-carbon-900/95 backdrop-blur-lg border-t border-carbon-700 px-3 py-2 grid grid-cols-3 gap-1">
+      <button data-tab="meter" type="button" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-predator-gold bg-predator-gold/10 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 14l4-4" />
+          <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+        </svg>
+        <span class="text-[11px] font-bold mt-0.5">测速 · Meter</span>
+      </button>
+
+      <button data-tab="table" type="button" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <line x1="8" y1="5" x2="8" y2="19" />
+          <circle cx="16" cy="12" r="2" />
+        </svg>
+        <span class="text-[11px] font-bold mt-0.5">球桌 · Table</span>
+      </button>
+
+      <button data-tab="history" type="button" class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+        <span class="text-[11px] font-bold mt-0.5">记录 · History</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ==========================================
+      // 1. CONSTANTS & APPLICATION STATE
+      // ==========================================
+      const STORAGE_KEYS = {
+        HISTORY: 'breakSpeed_history_v2',
+        SETTINGS: 'breakSpeed_settings_v2',
+      };
+
+      const CAPTURE_DURATION_SEC = 1.20; // 1.2s total captured waveform
+      const PRE_TRIGGER_SEC = 0.15;      // 150ms pre-trigger ring buffer
+      const MIN_PEAK2_DELAY_MS = 60;     // Min realistic break travel time
+      const MAX_PEAK2_DELAY_MS = 450;    // Max realistic break travel time
+      const READY_BEEP_GRACE_MS = 350;   // Acoustic mute period after READY beep
+      const KPH_TO_MPH = 0.621371;
+
+      const PRESET_LABELS = {
+        '9ft': '9ft',
+        'cn8': '中式八球',
+        '8ft': '8ft',
+        '7ft': '7ft',
+        'custom': '自定义',
+      };
+
+      const state = {
+        // Persisted settings
+        unit: 'KPH',          // 'KPH' | 'MPH'
+        preset: '9ft',        // '9ft' | 'cn8' | '8ft' | '7ft' | 'custom'
+        distanceCm: 127,
+        threshold: 0.35,      // 0.05 .. 0.90
+        delaySec: 10,         // 0 .. 60 (default 10s)
+        countdownBeep: true,  // true | false
+
+        // Runtime mode: 'READY' | 'COUNTDOWN' | 'ARMED' | 'CAPTURING' | 'MEASURED'
+        mode: 'READY',
+        countdownRemaining: 0,
+        activeTab: 'meter',
+
+        // Captured audio data
+        audioBuffer: null,    // Float32Array
+        sampleRate: 48000,
+        marker1Idx: 0,        // Tip impact sample index
+        marker2Idx: 0,        // Rack impact sample index
+        currentRecordId: null,
+
+        // Waveform touch/mouse drag state
+        draggingMarker: null, // 'm1' | 'm2' | null
+
+        // History records
+        history: [],
+
+        // Clear history 2-tap confirm
+        clearConfirmPending: false,
+        clearConfirmTimer: null,
+      };
+
+      // Web Audio & Timer handles
+      let audioCtx = null;
+      let micStream = null;
+      let sourceNode = null;
+      let processorNode = null;
+      let silentGainNode = null;
+      let wakeLockSentinel = null;
+
+      let countdownTimer = null;
+      let graceUntilMs = 0;
+
+      // Rolling pre-trigger ring buffer & post-trigger capture buffer
+      let ringBuffer = null;
+      let ringWritePos = 0;
+      let ringFilled = false;
+      let captureSamples = null;
+      let captureWritePos = 0;
+      let smoothedVu = 0;
+
+      // ==========================================
+      // 2. DOM REFERENCES
+      // ==========================================
+      const els = {
+        unitToggleBtn: document.getElementById('unitToggleBtn'),
+        unitKphBadge: document.getElementById('unitKphBadge'),
+        unitMphBadge: document.getElementById('unitMphBadge'),
+        statusBanner: document.getElementById('statusBanner'),
+
+        readoutGlow: document.getElementById('readoutGlow'),
+        statusPill: document.getElementById('statusPill'),
+        stateDot: document.getElementById('stateDot'),
+        stateLabel: document.getElementById('stateLabel'),
+        quickTableChip: document.getElementById('quickTableChip'),
+
+        speedReadoutWrap: document.getElementById('speedReadoutWrap'),
+        speedDisplay: document.getElementById('speedDisplay'),
+        speedUnitDisplay: document.getElementById('speedUnitDisplay'),
+        countdownReadoutWrap: document.getElementById('countdownReadoutWrap'),
+        countdownNumber: document.getElementById('countdownNumber'),
+        countdownProgressBar: document.getElementById('countdownProgressBar'),
+
+        deltaDisplay: document.getElementById('deltaDisplay'),
+        altUnitLabel: document.getElementById('altUnitLabel'),
+        altSpeedDisplay: document.getElementById('altSpeedDisplay'),
+        tierDisplay: document.getElementById('tierDisplay'),
+
+        beepToggleBtn: document.getElementById('beepToggleBtn'),
+        beepSwitchTrack: document.getElementById('beepSwitchTrack'),
+        beepSwitchKnob: document.getElementById('beepSwitchKnob'),
+        delayPresetBtns: document.querySelectorAll('.delay-preset-btn'),
+        delayMinusBtn: document.getElementById('delayMinusBtn'),
+        delayPlusBtn: document.getElementById('delayPlusBtn'),
+        customDelayInput: document.getElementById('customDelayInput'),
+
+        armBtn: document.getElementById('armBtn'),
+        armBtnText: document.getElementById('armBtnText'),
+        secondaryBtn: document.getElementById('secondaryBtn'),
+        secondaryBtnMain: document.getElementById('secondaryBtnMain'),
+        secondaryBtnSub: document.getElementById('secondaryBtnSub'),
+
+        vuBar: document.getElementById('vuBar'),
+        vuDbText: document.getElementById('vuDbText'),
+        thresholdLine: document.getElementById('thresholdLine'),
+        thresholdSlider: document.getElementById('thresholdSlider'),
+        thresholdValue: document.getElementById('thresholdValue'),
+
+        waveformCanvas: document.getElementById('waveformCanvas'),
+        waveformEmpty: document.getElementById('waveformEmpty'),
+        reautoBtn: document.getElementById('reautoBtn'),
+        m1Time: document.getElementById('m1Time'),
+        m2Time: document.getElementById('m2Time'),
+
+        presetBtns: document.querySelectorAll('.preset-btn'),
+        distanceSlider: document.getElementById('distanceSlider'),
+        distanceInput: document.getElementById('distanceInput'),
+        distanceInchDisplay: document.getElementById('distanceInchDisplay'),
+        svgDistanceLabel: document.getElementById('svgDistanceLabel'),
+
+        statTop: document.getElementById('statTop'),
+        statAvg: document.getElementById('statAvg'),
+        statLast: document.getElementById('statLast'),
+        statUnits: document.querySelectorAll('.stat-unit'),
+        chartCountLabel: document.getElementById('chartCountLabel'),
+        trendCanvas: document.getElementById('trendCanvas'),
+        trendEmpty: document.getElementById('trendEmpty'),
+        historyList: document.getElementById('historyList'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+
+        navTabs: document.querySelectorAll('.nav-tab'),
+        tabMeter: document.getElementById('tab-meter'),
+        tabTable: document.getElementById('tab-table'),
+        tabHistory: document.getElementById('tab-history'),
+      };
+
+      // ==========================================
+      // 3. PERSISTENCE (localStorage)
+      // ==========================================
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}');
+          if (saved.unit === 'KPH' || saved.unit === 'MPH') state.unit = saved.unit;
+          if (saved.preset && PRESET_LABELS[saved.preset]) state.preset = saved.preset;
+          if (typeof saved.distanceCm === 'number' && saved.distanceCm >= 50 && saved.distanceCm <= 250) {
+            state.distanceCm = saved.distanceCm;
+          }
+          if (typeof saved.threshold === 'number' && saved.threshold >= 0.05 && saved.threshold <= 0.90) {
+            state.threshold = saved.threshold;
+          }
+          if (typeof saved.delaySec === 'number' && saved.delaySec >= 0 && saved.delaySec <= 60) {
+            state.delaySec = Math.round(saved.delaySec);
+          }
+          if (typeof saved.countdownBeep === 'boolean') {
+            state.countdownBeep = saved.countdownBeep;
+          }
+        } catch (e) {
+          console.warn('Settings load failed:', e);
+        }
+
+        try {
+          const savedHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+          if (Array.isArray(savedHistory)) state.history = savedHistory;
+        } catch (e) {
+          console.warn('History load failed:', e);
+          state.history = [];
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify({
+            unit: state.unit,
+            preset: state.preset,
+            distanceCm: state.distanceCm,
+            threshold: state.threshold,
+            delaySec: state.delaySec,
+            countdownBeep: state.countdownBeep,
+          }));
+        } catch (e) {
+          console.warn('Settings save failed:', e);
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history.slice(0, 100)));
+        } catch (e) {
+          console.warn('History save failed:', e);
+        }
+      }
+
+      // ==========================================
+      // 4. STATUS BANNER & WAKE LOCK
+      // ==========================================
+      let bannerTimeout = null;
+      function showBanner(msg, type = 'info', duration = 4500) {
+        const colors = {
+          info: 'bg-carbon-800 border-predator-gold/40 text-slate-200',
+          success: 'bg-emerald-950/80 border-emerald-500/40 text-emerald-200',
+          error: 'bg-red-950/90 border-red-500/50 text-red-200',
+        };
+        els.statusBanner.className = `mx-4 mt-3 px-3.5 py-2.5 rounded-xl border text-xs font-medium leading-relaxed ${colors[type] || colors.info}`;
+        els.statusBanner.innerHTML = msg;
+        els.statusBanner.classList.remove('hidden');
+
+        if (bannerTimeout) clearTimeout(bannerTimeout);
+        if (duration > 0) {
+          bannerTimeout = setTimeout(() => {
+            els.statusBanner.classList.add('hidden');
+          }, duration);
+        }
+      }
+
+      function hideBanner() {
+        els.statusBanner.classList.add('hidden');
+      }
+
+      async function requestWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+            wakeLockSentinel.addEventListener('release', () => {
+              wakeLockSentinel = null;
+            });
+          }
+        } catch (e) {
+          // Silently ignore if unsupported or battery saver active
+        }
+      }
+
+      function releaseWakeLock() {
+        try {
+          if (wakeLockSentinel) {
+            wakeLockSentinel.release();
+            wakeLockSentinel = null;
+          }
+        } catch (e) {
+          wakeLockSentinel = null;
+        }
+      }
+
+      // ==========================================
+      // 5. PHYSICS & SPEED FORMATTING
+      // ==========================================
+      function calcSpeedKph(distanceCm, deltaMs) {
+        if (!deltaMs || deltaMs <= 5) return 0;
+        // v (m/s) = (distanceCm / 100) / (deltaMs / 1000) = 10 * distanceCm / deltaMs
+        // v (km/h) = 36 * distanceCm / deltaMs
+        return (36 * distanceCm) / deltaMs;
+      }
+
+      function formatSpeed(kph, unit = state.unit) {
+        const val = unit === 'MPH' ? kph * KPH_TO_MPH : kph;
+        return val.toFixed(2);
+      }
+
+      function getSpeedTier(kph) {
+        if (kph <= 0) return { text: '--', cls: 'text-slate-400' };
+        if (kph >= 42) return { text: 'MONSTER · 暴力', cls: 'text-predator-yellow' };
+        if (kph >= 34) return { text: 'PRO · 职业级', cls: 'text-predator-gold' };
+        if (kph >= 25) return { text: 'AMATEUR · 进阶', cls: 'text-emerald-400' };
+        return { text: 'SOFT · 轻开', cls: 'text-sky-400' };
+      }
+
+      // ==========================================
+      // 6. WEB AUDIO OSCILLATOR BEEPS
+      // ==========================================
+      function playTone(freqHz, durationSec, volume = 0.22, type = 'sine') {
+        if (!state.countdownBeep || !audioCtx || audioCtx.state === 'closed') return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqHz, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.02);
+        } catch (e) {
+          console.warn('Beep playback error:', e);
+        }
+      }
+
+      function playCountdownTick() {
+        // Soft tick for 3, 2, 1 seconds
+        playTone(680, 0.085, 0.18, 'sine');
+      }
+
+      function playReadyBeep() {
+        // Clear higher-pitched READY tone at 0s
+        playTone(1100, 0.19, 0.28, 'triangle');
+      }
+
+      // ==========================================
+      // 7. WEB AUDIO MIC CAPTURE & COUNTDOWN FLOW
+      // ==========================================
+      /**
+       * CRITICAL MOBILE AUDIO HANDLING:
+       * Initializes AudioContext and requests microphone permission IMMEDIATELY
+       * inside the user's button tap gesture so mobile browsers never block mic
+       * or countdown beeps after an async timer.
+       */
+      async function startArmSequence() {
+        hideBanner();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showBanner(
+            '<strong>无法访问麦克风 / Mic Unavailable</strong><br>浏览器不支持麦克风接口或未使用 HTTPS 打开。请使用 Chrome/Safari 在 HTTPS 网页中访问，或先点「模拟测试」。',
+            'error',
+            0
+          );
+          return;
+        }
+
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+          }
+
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            }
+          });
+
+          const sr = audioCtx.sampleRate;
+          state.sampleRate = sr;
+
+          const preSamples = Math.floor(sr * PRE_TRIGGER_SEC);
+          const totalSamples = Math.floor(sr * CAPTURE_DURATION_SEC);
+          ringBuffer = new Float32Array(preSamples);
+          ringWritePos = 0;
+          ringFilled = false;
+          captureSamples = new Float32Array(totalSamples);
+          captureWritePos = 0;
+
+          sourceNode = audioCtx.createMediaStreamSource(micStream);
+          processorNode = audioCtx.createScriptProcessor(1024, 1, 1);
+
+          processorNode.onaudioprocess = (event) => {
+            if (state.mode !== 'COUNTDOWN' && state.mode !== 'ARMED' && state.mode !== 'CAPTURING') return;
+            const input = event.inputBuffer.getChannelData(0);
+            processAudioFrame(input);
+          };
+
+          // Keep audio graph alive without speaker feedback
+          silentGainNode = audioCtx.createGain();
+          silentGainNode.gain.value = 0;
+
+          sourceNode.connect(processorNode);
+          processorNode.connect(silentGainNode);
+          silentGainNode.connect(audioCtx.destination);
+
+          requestWakeLock();
+
+          if (state.delaySec > 0) {
+            beginCountdown();
+          } else {
+            enterArmedState(false);
+          }
+        } catch (err) {
+          console.error('Mic error:', err);
+          stopAudioAndTimers(state.audioBuffer ? 'MEASURED' : 'READY');
+          let msg = '';
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            msg = '<strong>麦克风权限被拒绝 / Mic Permission Denied</strong><br>请在浏览器地址栏或手机系统设置中允许此网页使用麦克风，然后重试。';
+          } else if (err.name === 'NotFoundError') {
+            msg = '<strong>未检测到麦克风 / No Microphone Found</strong><br>未找到可用录音设备，可以使用「模拟测试」体验。';
+          } else {
+            msg = `<strong>音频初始化失败 / Audio Error</strong><br>${err.message || err.name}`;
+          }
+          showBanner(msg, 'error', 0);
+        }
+      }
+
+      function beginCountdown() {
+        state.mode = 'COUNTDOWN';
+        state.countdownRemaining = state.delaySec;
+        updateModeUI();
+        updateCountdownDisplay();
+
+        // If starting at <= 3s, play initial soft tick right away
+        if (state.countdownRemaining <= 3 && state.countdownRemaining >= 1) {
+          playCountdownTick();
+        }
+
+        if (countdownTimer) clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          state.countdownRemaining -= 1;
+
+          if (state.countdownRemaining <= 0) {
+            clearInterval(countdownTimer);
+            countdownTimer = null;
+            enterArmedState(true);
+            return;
+          }
+
+          updateCountdownDisplay();
+          if (state.countdownRemaining <= 3) {
+            playCountdownTick();
+          }
+        }, 1000);
+      }
+
+      function updateCountdownDisplay() {
+        els.countdownNumber.textContent = String(state.countdownRemaining);
+        // Trigger subtle pop animation
+        els.countdownNumber.classList.remove('countdown-pop');
+        void els.countdownNumber.offsetWidth;
+        els.countdownNumber.classList.add('countdown-pop');
+
+        const pct = state.delaySec > 0
+          ? Math.max(0, Math.min(100, (state.countdownRemaining / state.delaySec) * 100))
+          : 0;
+        els.countdownProgressBar.style.width = `${pct}%`;
+      }
+
+      function enterArmedState(playBeep) {
+        if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+
+        // Reset audio capture buffers cleanly before listening
+        ringWritePos = 0;
+        ringFilled = false;
+        captureWritePos = 0;
+
+        if (playBeep && state.countdownBeep) {
+          playReadyBeep();
+          // 350ms acoustic mute/grace period so phone speaker beep NEVER false-triggers
+          graceUntilMs = performance.now() + READY_BEEP_GRACE_MS;
+        } else {
+          // Small 120ms debounce to ignore finger tap vibration on screen
+          graceUntilMs = performance.now() + 120;
+        }
+
+        state.mode = 'ARMED';
+        updateModeUI();
+      }
+
+      function stopAudioAndTimers(nextMode = 'READY') {
+        if (countdownTimer) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+        }
+
+        state.mode = nextMode;
+        releaseWakeLock();
+
+        try {
+          if (processorNode) {
+            processorNode.onaudioprocess = null;
+            processorNode.disconnect();
+          }
+          if (sourceNode) sourceNode.disconnect();
+          if (silentGainNode) silentGainNode.disconnect();
+          if (micStream) {
+            micStream.getTracks().forEach(t => t.stop());
+          }
+          if (audioCtx && audioCtx.state !== 'closed') {
+            audioCtx.close();
+          }
+        } catch (e) {
+          console.warn('Audio cleanup warning:', e);
+        }
+
+        processorNode = null;
+        sourceNode = null;
+        silentGainNode = null;
+        micStream = null;
+        audioCtx = null;
+        smoothedVu = 0;
+        els.vuBar.style.width = '0%';
+        els.vuDbText.textContent = '0%';
+        updateModeUI();
+      }
+
+      function processAudioFrame(input) {
+        // 1. Live VU meter feedback
+        let framePeak = 0;
+        for (let i = 0; i < input.length; i++) {
+          const abs = Math.abs(input[i]);
+          if (abs > framePeak) framePeak = abs;
+        }
+
+        smoothedVu = Math.max(framePeak, smoothedVu * 0.82);
+        const vuPct = Math.min(100, Math.round(smoothedVu * 100));
+        els.vuBar.style.width = `${vuPct}%`;
+        els.vuDbText.textContent = `${vuPct}%`;
+
+        // 2. Ignore trigger detection during COUNTDOWN or the 350ms post-beep grace period
+        if (state.mode === 'COUNTDOWN') return;
+        if (state.mode === 'ARMED' && performance.now() < graceUntilMs) return;
+
+        // 3. ARMED: maintain rolling 150ms pre-trigger ring buffer and watch threshold
+        if (state.mode === 'ARMED') {
+          if (framePeak >= state.threshold) {
+            state.mode = 'CAPTURING';
+            updateModeUI();
+
+            // Copy pre-trigger ring buffer chronologically into captureSamples
+            const preLen = ringBuffer.length;
+            if (ringFilled) {
+              const tailLen = preLen - ringWritePos;
+              captureSamples.set(ringBuffer.subarray(ringWritePos), 0);
+              captureSamples.set(ringBuffer.subarray(0, ringWritePos), tailLen);
+              captureWritePos = preLen;
+            } else {
+              captureSamples.set(ringBuffer.subarray(0, ringWritePos), 0);
+              captureWritePos = ringWritePos;
+            }
+
+            appendCaptureSamples(input);
+          } else {
+            const preLen = ringBuffer.length;
+            for (let i = 0; i < input.length; i++) {
+              ringBuffer[ringWritePos] = input[i];
+              ringWritePos++;
+              if (ringWritePos >= preLen) {
+                ringWritePos = 0;
+                ringFilled = true;
+              }
+            }
+          }
+        } else if (state.mode === 'CAPTURING') {
+          appendCaptureSamples(input);
+        }
+      }
+
+      function appendCaptureSamples(input) {
+        const remaining = captureSamples.length - captureWritePos;
+        const toCopy = Math.min(remaining, input.length);
+        captureSamples.set(input.subarray(0, toCopy), captureWritePos);
+        captureWritePos += toCopy;
+
+        if (captureWritePos >= captureSamples.length) {
+          const finishedBuffer = new Float32Array(captureSamples);
+          const sr = state.sampleRate;
+          stopAudioAndTimers('MEASURED');
+          handleCapturedAudio(finishedBuffer, sr, false);
+        }
+      }
+
+      // ==========================================
+      // 8. ACOUSTIC PEAK DETECTION & DEMO SYNTH
+      // ==========================================
+      /**
+       * Uses a 1ms high-pass transient energy envelope (|x[n] - x[n-1]|) to
+       * isolate sharp phenolic tip & ball-rack clacks from low-frequency table rumble.
+       */
+      function autoDetectPeaks(samples, sr) {
+        const n = samples.length;
+        const binSize = Math.max(1, Math.floor(sr * 0.001)); // 1ms per bin
+        const numBins = Math.floor(n / binSize);
+        const env = new Float32Array(numBins);
+
+        let globalMax = 0;
+        for (let b = 0; b < numBins; b++) {
+          const start = b * binSize;
+          const end = Math.min(n, start + binSize);
+          let maxDiff = 0;
+          for (let i = Math.max(1, start); i < end; i++) {
+            const d = Math.abs(samples[i] - samples[i - 1]);
+            if (d > maxDiff) maxDiff = d;
+          }
+          env[b] = maxDiff;
+          if (maxDiff > globalMax) globalMax = maxDiff;
+        }
+
+        if (globalMax < 1e-5) {
+          return {
+            m1: Math.floor(sr * PRE_TRIGGER_SEC),
+            m2: Math.floor(sr * (PRE_TRIGGER_SEC + 0.13)),
+          };
+        }
+
+        // Peak 1 (Tip contact): expected around PRE_TRIGGER_SEC (150ms), search 40ms..260ms
+        const p1StartBin = Math.min(numBins - 1, 40);
+        const p1EndBin = Math.min(numBins - 1, 260);
+        let p1MaxVal = 0;
+        let p1MaxBin = p1StartBin;
+        for (let b = p1StartBin; b <= p1EndBin; b++) {
+          if (env[b] > p1MaxVal) {
+            p1MaxVal = env[b];
+            p1MaxBin = b;
+          }
+        }
+        let p1OnsetBin = p1MaxBin;
+        const p1BackLimit = Math.max(p1StartBin, p1MaxBin - 8);
+        while (p1OnsetBin > p1BackLimit && env[p1OnsetBin - 1] > p1MaxVal * 0.25) {
+          p1OnsetBin--;
+        }
+
+        // Peak 2 (Rack impact): search realistic break window 60ms..450ms after Peak 1
+        const p2StartBin = Math.min(numBins - 2, p1OnsetBin + MIN_PEAK2_DELAY_MS);
+        const p2EndBin = Math.min(numBins - 1, p1OnsetBin + MAX_PEAK2_DELAY_MS);
+        let p2MaxVal = 0;
+        let p2MaxBin = p2StartBin;
+        for (let b = p2StartBin; b <= p2EndBin; b++) {
+          if (env[b] > p2MaxVal) {
+            p2MaxVal = env[b];
+            p2MaxBin = b;
+          }
+        }
+        let p2OnsetBin = p2MaxBin;
+        const p2BackLimit = Math.max(p2StartBin, p2MaxBin - 8);
+        while (p2OnsetBin > p2BackLimit && env[p2OnsetBin - 1] > p2MaxVal * 0.25) {
+          p2OnsetBin--;
+        }
+
+        return {
+          m1: Math.floor(p1OnsetBin * binSize),
+          m2: Math.floor(p2OnsetBin * binSize),
+        };
+      }
+
+      /**
+       * Synthesizes a realistic 1.2s two-peak break waveform for testing without a mic.
+       */
+      function runDemoBreak() {
+        if (state.mode === 'COUNTDOWN' || state.mode === 'ARMED' || state.mode === 'CAPTURING') {
+          stopAudioAndTimers('READY');
+        }
+        hideBanner();
+
+        const sr = 48000;
+        const totalSamples = Math.floor(sr * CAPTURE_DURATION_SEC);
+        const buf = new Float32Array(totalSamples);
+
+        const targetKph = 29 + Math.random() * 15;
+        const targetDeltaMs = (36 * state.distanceCm) / targetKph;
+        const t1Sec = PRE_TRIGGER_SEC;
+        const t2Sec = Math.min(CAPTURE_DURATION_SEC - 0.15, t1Sec + targetDeltaMs / 1000);
+
+        const idx1 = Math.floor(t1Sec * sr);
+        const idx2 = Math.floor(t2Sec * sr);
+
+        for (let i = 0; i < totalSamples; i++) {
+          const t = i / sr;
+          let sample = (Math.random() * 2 - 1) * 0.014;
+
+          if (i >= idx1 && i <= idx2) {
+            sample += Math.sin(2 * Math.PI * 105 * t) * 0.012 * (Math.random() * 0.5 + 0.5);
+          }
+
+          if (i >= idx1) {
+            const dt1 = (i - idx1) / sr;
+            if (dt1 < 0.045) {
+              const env1 = Math.exp(-dt1 / 0.0055);
+              sample += env1 * (
+                0.65 * Math.sin(2 * Math.PI * 3650 * dt1) +
+                0.35 * (Math.random() * 2 - 1)
+              );
+            }
+          }
+
+          if (i >= idx2) {
+            const dt2 = (i - idx2) / sr;
+            if (dt2 < 0.22) {
+              const env2 = Math.exp(-dt2 / 0.015);
+              sample += env2 * (
+                0.78 * Math.sin(2 * Math.PI * 2850 * dt2) +
+                0.45 * (Math.random() * 2 - 1)
+              );
+            }
+            const scatterOffsets = [0.013, 0.027, 0.044, 0.068, 0.095];
+            for (const off of scatterOffsets) {
+              if (dt2 >= off && dt2 < off + 0.03) {
+                const dts = dt2 - off;
+                sample += Math.exp(-dts / 0.006) * 0.34 * (Math.random() * 2 - 1);
+              }
+            }
+          }
+
+          buf[i] = Math.max(-1, Math.min(1, sample));
+        }
+
+        state.mode = 'MEASURED';
+        updateModeUI();
+        handleCapturedAudio(buf, sr, true);
+      }
+
+      function handleCapturedAudio(samples, sr, isDemo) {
+        state.audioBuffer = samples;
+        state.sampleRate = sr;
+
+        const { m1, m2 } = autoDetectPeaks(samples, sr);
+        state.marker1Idx = m1;
+        state.marker2Idx = m2;
+
+        els.waveformEmpty.classList.add('hidden');
+        els.reautoBtn.classList.remove('hidden');
+
+        const deltaMs = Math.max(1, ((m2 - m1) / sr) * 1000);
+        const speedKph = calcSpeedKph(state.distanceCm, deltaMs);
+
+        const record = {
+          id: Date.now(),
+          speedKph,
+          deltaMs,
+          distanceCm: state.distanceCm,
+          timestamp: new Date().toISOString(),
+          isDemo,
+        };
+
+        state.currentRecordId = record.id;
+        state.history.unshift(record);
+        saveHistory();
+
+        updateSpeedReadout();
+        drawWaveform();
+        renderHistoryAndChart();
+
+        if (isDemo) {
+          showBanner('已生成模拟开球声波，可拖动绿/橙标记或点击 ±1ms 微调。 · Demo break ready.', 'success', 3500);
+        } else {
+          showBanner('测速完成！如有球房杂音干扰，可拖动下方波形标记校准。 · Break measured!', 'success', 3500);
+        }
+      }
+
+      // ==========================================
+      // 9. UI SYNCHRONIZATION
+      // ==========================================
+      function updateModeUI() {
+        const m = state.mode;
+
+        // Toggle between speed readout & giant countdown readout
+        const isCountdown = m === 'COUNTDOWN';
+        els.speedReadoutWrap.classList.toggle('hidden', isCountdown);
+        els.countdownReadoutWrap.classList.toggle('hidden', !isCountdown);
+        els.countdownReadoutWrap.classList.toggle('flex', isCountdown);
+
+        // Status pill + glow styling
+        if (m === 'COUNTDOWN') {
+          els.readoutGlow.className = 'absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-amber-500/25 blur-2xl pointer-events-none transition-colors duration-300';
+          els.stateDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+          els.stateLabel.textContent = '倒计时 / COUNTDOWN';
+          els.stateLabel.className = 'text-amber-300 font-bold text-[11px] uppercase tracking-wide';
+
+          els.armBtn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 transition active:scale-[0.98]';
+          els.armBtnText.textContent = '取消 / CANCEL';
+
+          els.secondaryBtn.className = 'col-span-1 py-3 px-2 rounded-2xl bg-predator-gold/15 hover:bg-predator-gold/25 border border-predator-gold text-predator-yellow font-bold text-xs flex flex-col items-center justify-center leading-tight transition active:scale-[0.98]';
+          els.secondaryBtnMain.textContent = '立即开始';
+          els.secondaryBtnSub.textContent = 'ARM NOW';
+        } else if (m === 'ARMED') {
+          els.readoutGlow.className = 'absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-red-500/25 blur-2xl pointer-events-none transition-colors duration-300';
+          els.stateDot.className = 'w-2 h-2 rounded-full bg-red-500 animate-pulse';
+          els.stateLabel.textContent = '监听中 / ARMED';
+          els.stateLabel.className = 'text-red-400 font-bold text-[11px] uppercase tracking-wide';
+
+          els.armBtn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 armed-pulse transition active:scale-[0.98]';
+          els.armBtnText.textContent = '停止监听 / STOP';
+
+          els.secondaryBtn.className = 'col-span-1 py-3 px-2 rounded-2xl bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-bold text-xs flex flex-col items-center justify-center leading-tight transition active:scale-[0.98]';
+          els.secondaryBtnMain.textContent = '模拟测试';
+          els.secondaryBtnSub.textContent = 'Demo Break';
+        } else if (m === 'CAPTURING') {
+          els.readoutGlow.className = 'absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-predator-gold/30 blur-2xl pointer-events-none transition-colors duration-300';
+          els.stateDot.className = 'w-2 h-2 rounded-full bg-predator-gold animate-ping';
+          els.stateLabel.textContent = '捕获声波中 / CAPTURING';
+          els.stateLabel.className = 'text-predator-gold font-bold text-[11px] uppercase tracking-wide';
+
+          els.armBtn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-predator-gold text-carbon-950 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 transition';
+          els.armBtnText.textContent = '捕获中... / CAPTURING';
+        } else if (m === 'MEASURED') {
+          els.readoutGlow.className = 'absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-emerald-500/20 blur-2xl pointer-events-none transition-colors duration-300';
+          els.stateDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          els.stateLabel.textContent = '已测速 / MEASURED';
+          els.stateLabel.className = 'text-emerald-400 font-bold text-[11px] uppercase tracking-wide';
+
+          els.armBtn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-predator-gold to-predator-yellow text-carbon-950 font-extrabold text-sm tracking-wide shadow-lg shadow-predator-gold/25 flex items-center justify-center gap-2 transition active:scale-[0.98]';
+          els.armBtnText.textContent = '开始测速 / ARM';
+
+          els.secondaryBtn.className = 'col-span-1 py-3 px-2 rounded-2xl bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-bold text-xs flex flex-col items-center justify-center leading-tight transition active:scale-[0.98]';
+          els.secondaryBtnMain.textContent = '模拟测试';
+          els.secondaryBtnSub.textContent = 'Demo Break';
+        } else {
+          // READY
+          els.readoutGlow.className = 'absolute -top-12 left-1/2 -translate-x-1/2 w-56 h-24 bg-predator-gold/15 blur-2xl pointer-events-none transition-colors duration-300';
+          els.stateDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          els.stateLabel.textContent = '就绪 / READY';
+          els.stateLabel.className = 'text-slate-300 font-bold text-[11px] uppercase tracking-wide';
+
+          els.armBtn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-predator-gold to-predator-yellow text-carbon-950 font-extrabold text-sm tracking-wide shadow-lg shadow-predator-gold/25 flex items-center justify-center gap-2 transition active:scale-[0.98]';
+          els.armBtnText.textContent = '开始测速 / ARM';
+
+          els.secondaryBtn.className = 'col-span-1 py-3 px-2 rounded-2xl bg-carbon-700 hover:bg-carbon-600 border border-carbon-600 text-slate-200 font-bold text-xs flex flex-col items-center justify-center leading-tight transition active:scale-[0.98]';
+          els.secondaryBtnMain.textContent = '模拟测试';
+          els.secondaryBtnSub.textContent = 'Demo Break';
+        }
+      }
+
+      function updateDelayUI() {
+        els.customDelayInput.value = state.delaySec;
+
+        els.delayPresetBtns.forEach(btn => {
+          const val = Number(btn.dataset.delay);
+          const isActive = val === state.delaySec;
+          if (isActive) {
+            btn.className = 'delay-preset-btn py-2 rounded-lg text-[11px] font-bold border border-predator-gold bg-predator-gold/20 text-predator-yellow transition active:scale-95';
+          } else {
+            btn.className = 'delay-preset-btn py-2 rounded-lg text-[11px] font-bold border border-carbon-600 bg-carbon-800 text-slate-300 hover:border-slate-500 transition active:scale-95';
+          }
+        });
+
+        els.beepToggleBtn.setAttribute('aria-checked', String(state.countdownBeep));
+        if (state.countdownBeep) {
+          els.beepSwitchTrack.className = 'w-9 h-5 rounded-full bg-predator-gold p-0.5 flex items-center transition-colors';
+          els.beepSwitchKnob.className = 'w-4 h-4 rounded-full bg-carbon-950 shadow transform translate-x-4 transition-transform';
+        } else {
+          els.beepSwitchTrack.className = 'w-9 h-5 rounded-full bg-carbon-600 p-0.5 flex items-center transition-colors';
+          els.beepSwitchKnob.className = 'w-4 h-4 rounded-full bg-slate-300 shadow transform translate-x-0 transition-transform';
+        }
+      }
+
+      function updateSpeedReadout() {
+        if (!state.audioBuffer) {
+          els.speedDisplay.textContent = '0.00';
+          els.deltaDisplay.textContent = '-- ms';
+          els.altSpeedDisplay.textContent = '--';
+          els.tierDisplay.textContent = '--';
+          els.m1Time.textContent = '-- ms';
+          els.m2Time.textContent = '-- ms';
+          return;
+        }
+
+        const t1Ms = (state.marker1Idx / state.sampleRate) * 1000;
+        const t2Ms = (state.marker2Idx / state.sampleRate) * 1000;
+        const deltaMs = Math.max(1, Math.abs(t2Ms - t1Ms));
+        const speedKph = calcSpeedKph(state.distanceCm, deltaMs);
+
+        els.speedDisplay.textContent = formatSpeed(speedKph, state.unit);
+        els.speedUnitDisplay.textContent = state.unit;
+        els.deltaDisplay.textContent = `${deltaMs.toFixed(1)} ms`;
+
+        const altUnit = state.unit === 'KPH' ? 'MPH' : 'KPH';
+        els.altUnitLabel.textContent = `换算 ${altUnit}`;
+        els.altSpeedDisplay.textContent = `${formatSpeed(speedKph, altUnit)} ${altUnit}`;
+
+        const tier = getSpeedTier(speedKph);
+        els.tierDisplay.textContent = tier.text;
+        els.tierDisplay.className = `text-xs font-bold mt-1 truncate ${tier.cls}`;
+
+        els.m1Time.textContent = `${t1Ms.toFixed(1)} ms`;
+        els.m2Time.textContent = `${t2Ms.toFixed(1)} ms`;
+
+        // Sync live marker adjustments back into current history record
+        if (state.currentRecordId) {
+          const rec = state.history.find(r => r.id === state.currentRecordId);
+          if (rec) {
+            rec.speedKph = speedKph;
+            rec.deltaMs = deltaMs;
+            rec.distanceCm = state.distanceCm;
+            saveHistory();
+            renderHistoryAndChart();
+          }
+        }
+      }
+
+      function updateUnitUI() {
+        if (state.unit === 'KPH') {
+          els.unitKphBadge.className = 'px-2.5 py-1 rounded-lg bg-predator-gold text-carbon-950 transition';
+          els.unitMphBadge.className = 'px-2.5 py-1 rounded-lg text-slate-400 transition';
+        } else {
+          els.unitKphBadge.className = 'px-2.5 py-1 rounded-lg text-slate-400 transition';
+          els.unitMphBadge.className = 'px-2.5 py-1 rounded-lg bg-predator-gold text-carbon-950 transition';
+        }
+        els.speedUnitDisplay.textContent = state.unit;
+        els.statUnits.forEach(el => { el.textContent = state.unit; });
+        updateSpeedReadout();
+        renderHistoryAndChart();
+      }
+
+      function updateTableUI() {
+        const inches = (state.distanceCm / 2.54).toFixed(1);
+        els.distanceSlider.value = state.distanceCm;
+        els.distanceInput.value = state.distanceCm;
+        els.distanceInchDisplay.textContent = `(${inches} in)`;
+        if (els.svgDistanceLabel) {
+          els.svgDistanceLabel.textContent = `d = ${state.distanceCm} cm`;
+        }
+
+        const label = PRESET_LABELS[state.preset] || '自定义';
+        els.quickTableChip.textContent = `${label} · ${state.distanceCm} cm`;
+
+        els.presetBtns.forEach(btn => {
+          const isSelected = btn.dataset.preset === state.preset;
+          const spanClass = btn.dataset.preset === 'custom' ? 'col-span-2 flex items-center justify-between' : '';
+          if (isSelected) {
+            btn.className = `preset-btn ${spanClass} text-left p-3 rounded-xl border border-predator-gold bg-predator-gold/15 text-predator-yellow shadow-sm shadow-predator-gold/10 transition active:scale-[0.98]`;
+          } else {
+            btn.className = `preset-btn ${spanClass} text-left p-3 rounded-xl border border-carbon-600 bg-carbon-900/70 text-slate-300 hover:border-slate-500 transition active:scale-[0.98]`;
+          }
+        });
+
+        updateSpeedReadout();
+      }
+
+      function updateThresholdUI() {
+        const pct = Math.round(state.threshold * 100);
+        els.thresholdSlider.value = pct;
+        els.thresholdValue.textContent = `${pct}%`;
+        els.thresholdLine.style.left = `${pct}%`;
+      }
+
+      // ==========================================
+      // 10. INTERACTIVE WAVEFORM CANVAS
+      // ==========================================
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function resizeCanvasToDisplaySize(canvas) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return null;
+        const w = Math.floor(rect.width * dpr);
+        const h = Math.floor(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        return { width: rect.width, height: rect.height, dpr };
+      }
+
+      function drawWaveform() {
+        const canvas = els.waveformCanvas;
+        const dims = resizeCanvasToDisplaySize(canvas);
+        if (!dims) return;
+
+        const ctx = canvas.getContext('2d');
+        const { width, height, dpr } = dims;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#090a0d';
+        ctx.fillRect(0, 0, width, height);
+
+        // Vertical 200ms grid lines across 1200ms timeline
+        const totalMs = CAPTURE_DURATION_SEC * 1000;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        for (let ms = 200; ms < totalMs; ms += 200) {
+          const x = (ms / totalMs) * width;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+          ctx.fillText(`${ms}ms`, x + 3, height - 6);
+        }
+
+        // Center zero line
+        const midY = height / 2 + 6;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(width, midY);
+        ctx.stroke();
+
+        if (!state.audioBuffer) return;
+
+        const samples = state.audioBuffer;
+        const len = samples.length;
+
+        const x1 = (state.marker1Idx / len) * width;
+        const x2 = (state.marker2Idx / len) * width;
+        const leftX = Math.min(x1, x2);
+        const rightX = Math.max(x1, x2);
+        ctx.fillStyle = 'rgba(245, 184, 0, 0.09)';
+        ctx.fillRect(leftX, 0, rightX - leftX, height);
+
+        // Draw min/max waveform envelope
+        const ampScale = height * 0.36;
+        ctx.strokeStyle = '#f5b800';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        const step = len / width;
+        for (let px = 0; px < width; px++) {
+          const start = Math.floor(px * step);
+          const end = Math.min(len, Math.floor((px + 1) * step) + 1);
+          let minVal = 0;
+          let maxVal = 0;
+          for (let i = start; i < end; i++) {
+            const v = samples[i];
+            if (v < minVal) minVal = v;
+            if (v > maxVal) maxVal = v;
+          }
+          ctx.moveTo(px + 0.5, midY - maxVal * ampScale);
+          ctx.lineTo(px + 0.5, midY - minVal * ampScale);
+        }
+        ctx.stroke();
+
+        drawMarker(ctx, x1, width, height, '#10b981', '击球 Tip', state.draggingMarker === 'm1');
+        drawMarker(ctx, x2, width, height, '#f97316', '撞堆 Rack', state.draggingMarker === 'm2');
+      }
+
+      function drawMarker(ctx, x, canvasW, height, color, label, isActive) {
+        const clampedX = Math.max(2, Math.min(canvasW - 2, x));
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isActive ? 2.5 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(clampedX, 22);
+        ctx.lineTo(clampedX, height);
+        ctx.stroke();
+
+        ctx.font = 'bold 10px Inter, sans-serif';
+        const textWidth = ctx.measureText(label).width;
+        const pillW = textWidth + 12;
+        const pillH = 20;
+        const pillX = Math.max(2, Math.min(canvasW - pillW - 2, clampedX - pillW / 2));
+
+        ctx.fillStyle = color;
+        drawRoundedRect(ctx, pillX, 3, pillW, pillH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#090a0d';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, pillX + pillW / 2, 13.5);
+        ctx.textAlign = 'start';
+        ctx.textBaseline = 'alphabetic';
+      }
+
+      function getCanvasX(e) {
+        const rect = els.waveformCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        return Math.max(0, Math.min(rect.width, clientX - rect.left));
+      }
+
+      function onWaveformPointerDown(e) {
+        if (!state.audioBuffer) return;
+        const rect = els.waveformCanvas.getBoundingClientRect();
+        const x = getCanvasX(e);
+        const len = state.audioBuffer.length;
+        const x1 = (state.marker1Idx / len) * rect.width;
+        const x2 = (state.marker2Idx / len) * rect.width;
+
+        const d1 = Math.abs(x - x1);
+        const d2 = Math.abs(x - x2);
+        const hitRadius = 40;
+
+        if (d1 <= d2 && d1 <= hitRadius) {
+          state.draggingMarker = 'm1';
+        } else if (d2 < d1 && d2 <= hitRadius) {
+          state.draggingMarker = 'm2';
+        } else {
+          state.draggingMarker = d1 <= d2 ? 'm1' : 'm2';
+          updateDraggedMarker(x, rect.width);
+        }
+        if (e.cancelable) e.preventDefault();
+        drawWaveform();
+      }
+
+      function onWaveformPointerMove(e) {
+        if (!state.draggingMarker || !state.audioBuffer) return;
+        const rect = els.waveformCanvas.getBoundingClientRect();
+        const x = getCanvasX(e);
+        updateDraggedMarker(x, rect.width);
+        if (e.cancelable) e.preventDefault();
+      }
+
+      function onWaveformPointerUp() {
+        if (!state.draggingMarker) return;
+        state.draggingMarker = null;
+        drawWaveform();
+      }
+
+      function updateDraggedMarker(x, width) {
+        const len = state.audioBuffer.length;
+        const idx = Math.max(0, Math.min(len - 1, Math.round((x / width) * len)));
+        if (state.draggingMarker === 'm1') {
+          state.marker1Idx = idx;
+        } else if (state.draggingMarker === 'm2') {
+          state.marker2Idx = idx;
+        }
+        updateSpeedReadout();
+        drawWaveform();
+      }
+
+      // ==========================================
+      // 11. HISTORY & TREND CHART
+      // ==========================================
+      function renderHistoryAndChart() {
+        const list = state.history;
+        els.chartCountLabel.textContent = `${list.length} 杆 / shots`;
+
+        if (list.length === 0) {
+          els.statTop.textContent = '--';
+          els.statAvg.textContent = '--';
+          els.statLast.textContent = '--';
+          els.historyList.innerHTML = `
+            <div class="text-center py-8 text-xs text-slate-500">
+              暂无开球记录 · No break records yet
+            </div>
+          `;
+          els.trendEmpty.classList.remove('hidden');
+          drawTrendChart();
+          return;
+        }
+
+        const speeds = list.map(r => r.speedKph);
+        const topKph = Math.max(...speeds);
+        const avgKph = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+        const lastKph = speeds[0];
+
+        els.statTop.textContent = formatSpeed(topKph);
+        els.statAvg.textContent = formatSpeed(avgKph);
+        els.statLast.textContent = formatSpeed(lastKph);
+
+        els.historyList.innerHTML = list.map((rec, idx) => {
+          const d = new Date(rec.timestamp);
+          const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+          const demoBadge = rec.isDemo
+            ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-carbon-700 text-[9px] text-slate-400 font-semibold">DEMO</span>'
+            : '';
+
+          return `
+            <div class="flex items-center justify-between bg-carbon-900/90 border border-carbon-700/80 rounded-xl px-3 py-2.5">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="text-xs font-mono font-bold text-slate-500 w-5 shrink-0">#${list.length - idx}</div>
+                <div class="truncate">
+                  <div class="flex items-baseline gap-1.5">
+                    <span class="font-mono text-base font-extrabold text-predator-yellow tabular-nums">${formatSpeed(rec.speedKph)}</span>
+                    <span class="font-mono text-[11px] font-bold text-predator-gold">${state.unit}</span>
+                    ${demoBadge}
+                  </div>
+                  <div class="text-[11px] text-slate-400 font-mono truncate">
+                    ΔT ${rec.deltaMs.toFixed(1)} ms · ${rec.distanceCm} cm · ${dateStr} ${timeStr}
+                  </div>
+                </div>
+              </div>
+              <button data-delete-id="${rec.id}" type="button" class="delete-rec-btn p-2 text-slate-500 hover:text-red-400 shrink-0 transition" aria-label="Delete Record">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        els.historyList.querySelectorAll('.delete-rec-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.deleteId);
+            state.history = state.history.filter(r => r.id !== id);
+            if (state.currentRecordId === id) state.currentRecordId = null;
+            saveHistory();
+            renderHistoryAndChart();
+          });
+        });
+
+        els.trendEmpty.classList.toggle('hidden', list.length >= 2);
+        drawTrendChart();
+      }
+
+      function drawTrendChart() {
+        const canvas = els.trendCanvas;
+        const dims = resizeCanvasToDisplaySize(canvas);
+        if (!dims) return;
+
+        const ctx = canvas.getContext('2d');
+        const { width, height, dpr } = dims;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#090a0d';
+        ctx.fillRect(0, 0, width, height);
+
+        if (state.history.length < 2) return;
+
+        const recent = state.history.slice(0, 20).reverse();
+        const vals = recent.map(r => state.unit === 'MPH' ? r.speedKph * KPH_TO_MPH : r.speedKph);
+        const minV = Math.max(0, Math.floor(Math.min(...vals) - 4));
+        const maxV = Math.ceil(Math.max(...vals) + 4);
+        const range = Math.max(1, maxV - minV);
+
+        const padL = 34;
+        const padR = 14;
+        const padT = 16;
+        const padB = 20;
+        const plotW = width - padL - padR;
+        const plotH = height - padT - padB;
+
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillStyle = 'rgba(148,163,184,0.6)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 3; i++) {
+          const frac = i / 3;
+          const y = padT + plotH * (1 - frac);
+          const vLabel = (minV + range * frac).toFixed(0);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(width - padR, y);
+          ctx.stroke();
+          ctx.fillText(vLabel, 6, y + 3);
+        }
+
+        const pts = vals.map((v, i) => ({
+          x: padL + (i / (vals.length - 1)) * plotW,
+          y: padT + plotH * (1 - (v - minV) / range),
+        }));
+
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, 'rgba(245, 184, 0, 0.30)');
+        grad.addColorStop(1, 'rgba(245, 184, 0, 0.0)');
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, padT + plotH);
+        pts.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.strokeStyle = '#f5b800';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        pts.forEach((p, i) => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, i === pts.length - 1 ? 4 : 2.8, 0, Math.PI * 2);
+          ctx.fillStyle = i === pts.length - 1 ? '#ffe14d' : '#f5b800';
+          ctx.fill();
+          ctx.strokeStyle = '#090a0d';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+      }
+
+      // ==========================================
+      // 12. EVENT BINDING & TAB NAVIGATION
+      // ==========================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        els.tabMeter.classList.toggle('hidden', tabName !== 'meter');
+        els.tabTable.classList.toggle('hidden', tabName !== 'table');
+        els.tabHistory.classList.toggle('hidden', tabName !== 'history');
+
+        els.navTabs.forEach(btn => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? 'nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-predator-gold bg-predator-gold/10 transition'
+            : 'nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition';
+        });
+
+        requestAnimationFrame(() => {
+          if (tabName === 'meter') drawWaveform();
+          if (tabName === 'history') drawTrendChart();
+        });
+      }
+
+      function setDelaySec(val) {
+        const clamped = Math.max(0, Math.min(60, Math.round(Number(val) || 0)));
+        state.delaySec = clamped;
+        saveSettings();
+        updateDelayUI();
+      }
+
+      function bindEvents() {
+        // Unit toggle
+        els.unitToggleBtn.addEventListener('click', () => {
+          state.unit = state.unit === 'KPH' ? 'MPH' : 'KPH';
+          saveSettings();
+          updateUnitUI();
+        });
+
+        // Quick table chip -> Table tab
+        els.quickTableChip.addEventListener('click', () => switchTab('table'));
+
+        // Delay presets
+        els.delayPresetBtns.forEach(btn => {
+          btn.addEventListener('click', () => setDelaySec(btn.dataset.delay));
+        });
+
+        // Delay stepper & custom input
+        els.delayMinusBtn.addEventListener('click', () => setDelaySec(state.delaySec - 1));
+        els.delayPlusBtn.addEventListener('click', () => setDelaySec(state.delaySec + 1));
+        els.customDelayInput.addEventListener('change', (e) => setDelaySec(e.target.value));
+
+        // Beep toggle
+        els.beepToggleBtn.addEventListener('click', () => {
+          state.countdownBeep = !state.countdownBeep;
+          saveSettings();
+          updateDelayUI();
+        });
+
+        // Primary button: ARM / CANCEL / STOP
+        els.armBtn.addEventListener('click', () => {
+          if (state.mode === 'COUNTDOWN' || state.mode === 'ARMED' || state.mode === 'CAPTURING') {
+            stopAudioAndTimers(state.audioBuffer ? 'MEASURED' : 'READY');
+          } else {
+            startArmSequence();
+          }
+        });
+
+        // Secondary button: ARM NOW (during countdown) OR Demo Break
+        els.secondaryBtn.addEventListener('click', () => {
+          if (state.mode === 'COUNTDOWN') {
+            enterArmedState(true);
+          } else {
+            runDemoBreak();
+          }
+        });
+
+        // Threshold slider
+        els.thresholdSlider.addEventListener('input', (e) => {
+          state.threshold = Number(e.target.value) / 100;
+          updateThresholdUI();
+          saveSettings();
+        });
+
+        // Auto re-detect peaks
+        els.reautoBtn.addEventListener('click', () => {
+          if (!state.audioBuffer) return;
+          const { m1, m2 } = autoDetectPeaks(state.audioBuffer, state.sampleRate);
+          state.marker1Idx = m1;
+          state.marker2Idx = m2;
+          updateSpeedReadout();
+          drawWaveform();
+        });
+
+        // ±1ms nudge buttons
+        document.querySelectorAll('.nudge-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!state.audioBuffer) return;
+            const [marker, deltaMsStr] = btn.dataset.nudge.split(':');
+            const deltaSamples = Math.round((Number(deltaMsStr) / 1000) * state.sampleRate);
+            const maxIdx = state.audioBuffer.length - 1;
+            if (marker === 'm1') {
+              state.marker1Idx = Math.max(0, Math.min(maxIdx, state.marker1Idx + deltaSamples));
+            } else {
+              state.marker2Idx = Math.max(0, Math.min(maxIdx, state.marker2Idx + deltaSamples));
+            }
+            updateSpeedReadout();
+            drawWaveform();
+          });
+        });
+
+        // Waveform mouse & touch dragging
+        const wc = els.waveformCanvas;
+        wc.addEventListener('mousedown', onWaveformPointerDown);
+        window.addEventListener('mousemove', onWaveformPointerMove);
+        window.addEventListener('mouseup', onWaveformPointerUp);
+        wc.addEventListener('touchstart', onWaveformPointerDown, { passive: false });
+        window.addEventListener('touchmove', onWaveformPointerMove, { passive: false });
+        window.addEventListener('touchend', onWaveformPointerUp);
+
+        // Table presets
+        els.presetBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.preset = btn.dataset.preset;
+            if (state.preset !== 'custom') {
+              state.distanceCm = Number(btn.dataset.cm);
+            }
+            saveSettings();
+            updateTableUI();
+          });
+        });
+
+        // Custom distance slider & input
+        els.distanceSlider.addEventListener('input', (e) => {
+          state.distanceCm = Number(e.target.value);
+          state.preset = 'custom';
+          saveSettings();
+          updateTableUI();
+        });
+        els.distanceInput.addEventListener('change', (e) => {
+          state.distanceCm = Math.max(50, Math.min(250, Number(e.target.value) || 127));
+          state.preset = 'custom';
+          saveSettings();
+          updateTableUI();
+        });
+
+        // 2-tap Clear History confirmation
+        els.clearHistoryBtn.addEventListener('click', () => {
+          if (state.history.length === 0) return;
+          if (!state.clearConfirmPending) {
+            state.clearConfirmPending = true;
+            els.clearHistoryBtn.textContent = '确认清空? / Confirm?';
+            els.clearHistoryBtn.classList.add('bg-red-600', 'text-white');
+            state.clearConfirmTimer = setTimeout(() => {
+              state.clearConfirmPending = false;
+              els.clearHistoryBtn.textContent = '清空 / Clear';
+              els.clearHistoryBtn.classList.remove('bg-red-600', 'text-white');
+            }, 3000);
+          } else {
+            clearTimeout(state.clearConfirmTimer);
+            state.clearConfirmPending = false;
+            els.clearHistoryBtn.textContent = '清空 / Clear';
+            els.clearHistoryBtn.classList.remove('bg-red-600', 'text-white');
+            state.history = [];
+            state.currentRecordId = null;
+            saveHistory();
+            renderHistoryAndChart();
+            showBanner('已清空所有历史记录 · History cleared.', 'info', 2500);
+          }
+        });
+
+        // Bottom navigation
+        els.navTabs.forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Responsive redraw
+        window.addEventListener('resize', () => {
+          if (state.activeTab === 'meter') drawWaveform();
+          if (state.activeTab === 'history') drawTrendChart();
+        });
+      }
+
+      // ==========================================
+      // 13. INITIALIZATION
+      // ==========================================
+      function init() {
+        loadState();
+        bindEvents();
+        updateUnitUI();
+        updateTableUI();
+        updateThresholdUI();
+        updateDelayUI();
+        updateModeUI();
+        renderHistoryAndChart();
+        drawWaveform();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
+```
